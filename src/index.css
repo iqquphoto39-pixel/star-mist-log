@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #07090e;
+  --bg-surface: #0e131e;
+  --bg-surface-elevated: #141b2a;
+  --bg-hover: #1a2336;
+  --border-hairline: #1e293b;
+  --border-strong: #334155;
+
+  --text-primary: #eef2f8;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --accent-primary: #06b6d4;
+  --accent-primary-soft: rgba(6, 182, 212, 0.14);
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-rose: #f43f5e;
+  --accent-rose-soft: rgba(244, 63, 94, 0.14);
+  --accent-indigo: #818cf8;
+
+  /* Chart SVG tokens */
+  --chart-grid: #1e293b;
+  --chart-mw: #06b6d4;
+  --chart-moon: #f59e0b;
+  --chart-cloud-low: rgba(148, 163, 184, 0.50);
+  --chart-cloud-mid: rgba(99, 102, 241, 0.36);
+  --chart-cloud-high: rgba(56, 189, 248, 0.24);
+  --chart-dark-band: rgba(6, 182, 212, 0.08);
+  --chart-soc-band: rgba(245, 158, 11, 0.09);
+
+  /* Sky Emaki Bar tokens */
+  --sky-dusk: #3b2d58;
+  --sky-twilight: #182342;
+  --sky-dark: #070b17;
+  --sky-moonlit: #17233b;
+  --sky-dawn: #2a2846;
+  --sky-sunrise: #6b4634;
+
+  /* Illustrated SVG tokens (Mountain Cross-Section, Sky Compass, Moon, Gear) */
+  --svg-sky-top: #050811;
+  --svg-sky-bottom: #111c33;
+  --svg-sky-morning-top: #12203b;
+  --svg-sky-morning-bottom: #3d3549;
+  --svg-mountain-far: #131c2e;
+  --svg-mountain-mid: #1a263c;
+  --svg-mountain-near: #0c1220;
+  --svg-mountain-ridge: #334155;
+  --svg-basin-water: #0e2438;
+  --svg-fog-fill: #cbd5e1;
+  --svg-fog-stroke: #94a3b8;
+  --svg-cloud-high-fill: #bae6fd;
+  --svg-cloud-mid-fill: #94a3b8;
+  --svg-cloud-low-fill: #cbd5e1;
+  --svg-star: #e2f1ff;
+  --svg-moon-lit: #fde68a;
+  --svg-moon-dark: #172033;
+  --svg-moon-rim: #475569;
+  --svg-light-dome: #f59e0b;
+  --svg-mw-core: #22d3ee;
+  --svg-mw-band: #38bdf8;
+  --svg-winter-mw: #818cf8;
+  --svg-camera: #e2e8f0;
+  --svg-heat: #fb923c;
+  --svg-water-drop: #38bdf8;
+
+  color-scheme: dark;
+}
+
+/* Red-Light Night Vision Mode: ZERO blue/white wavelengths to preserve scotopic dark adaptation */
+[data-theme="red-vision"] {
+  --bg-canvas: #070101;
+  --bg-surface: #120303;
+  --bg-surface-elevated: #1c0505;
+  --bg-hover: #260707;
+  --border-hairline: #3d0c0c;
+  --border-strong: #631414;
+
+  --text-primary: #ef4444;
+  --text-secondary: #b91c1c;
+  --text-muted: #881313;
+
+  --accent-primary: #ff3b30;
+  --accent-primary-soft: rgba(255, 59, 48, 0.16);
+  --accent-amber: #dc2626;
+  --accent-amber-soft: rgba(220, 38, 38, 0.16);
+  --accent-emerald: #ef4444;
+  --accent-emerald-soft: rgba(239, 68, 68, 0.14);
+  --accent-rose: #ff5252;
+  --accent-rose-soft: rgba(255, 82, 82, 0.22);
+  --accent-indigo: #dc2626;
+
+  /* Chart SVG tokens strictly red wavelengths */
+  --chart-grid: #3b0a0a;
+  --chart-mw: #ff3b30;
+  --chart-moon: #b91c1c;
+  --chart-cloud-low: rgba(239, 68, 68, 0.44);
+  --chart-cloud-mid: rgba(185, 28, 28, 0.34);
+  --chart-cloud-high: rgba(127, 29, 29, 0.28);
+  --chart-dark-band: rgba(255, 59, 48, 0.09);
+  --chart-soc-band: rgba(185, 28, 28, 0.12);
+
+  /* Sky Emaki Bar strictly dark crimson */
+  --sky-dusk: #2b0707;
+  --sky-twilight: #1d0404;
+  --sky-dark: #090101;
+  --sky-moonlit: #220505;
+  --sky-dawn: #2e0808;
+  --sky-sunrise: #4a0e0e;
+
+  /* Illustrated SVG tokens strictly deep red / crimson — zero white or blue light */
+  --svg-sky-top: #060101;
+  --svg-sky-bottom: #190303;
+  --svg-sky-morning-top: #1c0404;
+  --svg-sky-morning-bottom: #380909;
+  --svg-mountain-far: #1e0505;
+  --svg-mountain-mid: #280606;
+  --svg-mountain-near: #110202;
+  --svg-mountain-ridge: #5c1212;
+  --svg-basin-water: #1d0404;
+  --svg-fog-fill: #dc2626;
+  --svg-fog-stroke: #991b1b;
+  --svg-cloud-high-fill: #991b1b;
+  --svg-cloud-mid-fill: #b91c1c;
+  --svg-cloud-low-fill: #dc2626;
+  --svg-star: #ef4444;
+  --svg-moon-lit: #ef4444;
+  --svg-moon-dark: #210505;
+  --svg-moon-rim: #6b1515;
+  --svg-light-dome: #b91c1c;
+  --svg-mw-core: #ff3b30;
+  --svg-mw-band: #dc2626;
+  --svg-winter-mw: #b91c1c;
+  --svg-camera: #ef4444;
+  --svg-heat: #ff3b30;
+  --svg-water-drop: #dc2626;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0.01em;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbar for dark & red-vision field readability */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+
+/* Range slider styling synced to theme variables */
+input[type="range"].astro-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border-hairline);
+  height: 5px;
+  border-radius: 999px;
+}
+
+input[type="range"].astro-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  border: 2px solid var(--bg-canvas);
+  cursor: pointer;
+}
+
+input[type="range"].astro-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  border: 2px solid var(--bg-canvas);
+  cursor: pointer;
+}
+
+/* Markdown prose inside Gemini briefing cards */
+.briefing-content h3 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.briefing-content p {
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.briefing-content ul,
+.briefing-content ol {
+  padding-left: 1.2rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.84rem;
+  line-height: 1.68;
+  color: var(--text-primary);
+}
+
+.briefing-content ul {
+  list-style-type: disc;
+}
+
+.briefing-content ol {
+  list-style-type: decimal;
+}
+
+.briefing-content li {
+  margin-bottom: 0.3rem;
+}
+
+.briefing-content strong {
+  color: var(--accent-amber);
+  font-weight: 600;
+}
