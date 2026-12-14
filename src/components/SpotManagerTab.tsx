@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Download,
   Edit3,
+  KeyRound,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -23,12 +24,16 @@ import { isValidSpot, parseLatLonPair, PRESET_SPOTS } from '../data/presets';
 import { fetchSpotWeatherBundle, searchOpenMeteoLocations } from '../lib/openMeteo';
 import { buildSevenNightForecasts } from '../lib/scoring';
 import {
-  hasGeminiCredential,
+  getActiveModelForProvider,
+  getProviderLabel,
+  getSavedAiProvider,
+  hasAiCredential,
   PinRequiredError,
   requestWeekendComparisonReport,
+  type AiProvider,
 } from '../lib/geminiClient';
 import { MarkdownRenderer } from './MarkdownRenderer';
-import { PinPromptModal } from './PinPromptModal';
+import { PinPromptModal, type AiAuthVerifiedResult } from './PinPromptModal';
 
 interface SpotManagerTabProps {
   spots: Spot[];
@@ -83,8 +88,17 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
   const [comparing, setComparing] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [aiReport, setAiReport] = useState<string | null>(null);
+  const [aiReportMeta, setAiReportMeta] = useState<{ provider: AiProvider; model: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [activeProvider, setActiveProvider] = useState<AiProvider>(() => getSavedAiProvider());
+  const [activeModel, setActiveModel] = useState<string>(() => getActiveModelForProvider());
+
+  const refreshAiConfig = () => {
+    const provider = getSavedAiProvider();
+    setActiveProvider(provider);
+    setActiveModel(getActiveModelForProvider(provider));
+  };
 
   // Spot editor state
   const [formOpen, setFormOpen] = useState(false);
@@ -115,6 +129,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
     setComparing(true);
     setCompareError(null);
     setAiReport(null);
+    setAiReportMeta(null);
     setAiError(null);
 
     const results: WeekendComparisonRow[] = [];
@@ -202,9 +217,16 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
   };
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinModalIntent, setPinModalIntent] = useState<'execute' | 'settings'>('execute');
   const [pinModalMessage, setPinModalMessage] = useState<string | null>(null);
 
-  const runWeekendAiWithAuth = async (auth?: { apiKey?: string; pin?: string }) => {
+  const openAiSettingsModal = () => {
+    setPinModalIntent('settings');
+    setPinModalMessage(null);
+    setPinModalOpen(true);
+  };
+
+  const runWeekendAiWithAuth = async (auth?: AiAuthVerifiedResult) => {
     if (comparisonRows.length === 0) return;
     setAiLoading(true);
     setAiError(null);
@@ -213,20 +235,25 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
         compareGroup === 'local'
           ? '関東・山間部スポット'
           : '全スポット（関東・山間部＋全国ベンチマーク）';
-      const report = await requestWeekendComparisonReport({
+      const result = await requestWeekendComparisonReport({
         groupLabel,
         rows: comparisonRows,
         gearProfile,
+        providerOverride: auth?.provider,
         pinOverride: auth?.pin,
         apiKeyOverride: auth?.apiKey,
+        modelOverride: auth?.model,
       });
-      setAiReport(report);
+      setAiReport(result.text);
+      setAiReportMeta({ provider: result.provider, model: result.model });
+      refreshAiConfig();
     } catch (err) {
       if (err instanceof PinRequiredError) {
+        setPinModalIntent('execute');
         setPinModalMessage(err.message);
         setPinModalOpen(true);
       } else {
-        setAiError(err instanceof Error ? err.message : 'Gemini横断比較に失敗しました。');
+        setAiError(err instanceof Error ? err.message : 'AI横断比較に失敗しました。');
       }
     } finally {
       setAiLoading(false);
@@ -235,7 +262,8 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
 
   const handleGenerateWeekendAi = () => {
     if (comparisonRows.length === 0) return;
-    if (!hasGeminiCredential()) {
+    if (!hasAiCredential()) {
+      setPinModalIntent('execute');
       setPinModalMessage(null);
       setPinModalOpen(true);
       return;
@@ -460,6 +488,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   setCompareGroup('local');
                   setComparisonRows([]);
                   setAiReport(null);
+                  setAiReportMeta(null);
                 }}
                 className={`px-3 py-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
                   compareGroup === 'local'
@@ -475,6 +504,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   setCompareGroup('all');
                   setComparisonRows([]);
                   setAiReport(null);
+                  setAiReportMeta(null);
                 }}
                 className={`px-3 py-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
                   compareGroup === 'all'
@@ -622,29 +652,44 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
               </table>
             </div>
 
-            {/* Gemini Weekend Cross-Comparison Action */}
+            {/* AI Weekend Cross-Comparison Action */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-              <p className="text-xs text-[var(--text-secondary)]">
-                取得済みの週末実データと各スポットの光害メモをもとに、日帰り・車中泊ベストスポットをGeminiがランキング提案します（ご自身のGemini APIキーで実行可能）。
-              </p>
-              <button
-                type="button"
-                onClick={handleGenerateWeekendAi}
-                disabled={aiLoading}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {aiLoading ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Gemini 横断ランキング作成中…
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-                    Gemini 週末横断レコメンド生成
-                  </>
-                )}
-              </button>
+              <div className="space-y-0.5">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  取得済みの週末実データと各スポットの光害メモをもとに、日帰り・車中泊ベストスポットをAIがランキング提案します（Gemini / OpenRouter のご自身のAPIキーで実行可能）。
+                </p>
+                <p className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                  現在: {getProviderLabel(activeProvider)} · {activeModel}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={openAiSettingsModal}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                  <span>AI設定</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGenerateWeekendAi}
+                  disabled={aiLoading}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {aiLoading ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      {getProviderLabel(activeProvider)} 横断ランキング作成中…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                      {getProviderLabel(activeProvider)} 週末横断レコメンド生成
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {aiError && (
@@ -665,8 +710,18 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
             )}
 
             {aiReport && (
-              <div className="p-2.5 sm:p-3 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                <MarkdownRenderer content={aiReport} asSectionCards />
+              <div className="space-y-2.5">
+                {aiReportMeta && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] text-[var(--accent-amber)] font-semibold">
+                      {getProviderLabel(aiReportMeta.provider)} · {aiReportMeta.model}
+                    </span>
+                    <span>週末横断レコメンド生成結果</span>
+                  </div>
+                )}
+                <div className="p-2.5 sm:p-3 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+                  <MarkdownRenderer content={aiReport} asSectionCards />
+                </div>
               </div>
             )}
           </div>
@@ -962,7 +1017,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
 
               <div className="md:col-span-2">
                 <label className="block text-[var(--text-secondary)] mb-1">
-                  光害・駐車・ロケーションメモ（Geminiブリーフィングに反映）
+                  光害・駐車・ロケーションメモ（AIブリーフィングに反映）
                 </label>
                 <textarea
                   rows={3}
@@ -1070,11 +1125,14 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
 
       <PinPromptModal
         open={pinModalOpen}
-        actionLabel="Gemini 週末横断レコメンド生成"
+        actionLabel="AI 週末横断レコメンド生成"
+        modeIntent={pinModalIntent}
         initialMessage={pinModalMessage}
         onClose={() => setPinModalOpen(false)}
+        onSettingsSaved={refreshAiConfig}
         onVerified={(verifiedAuth) => {
           setPinModalOpen(false);
+          refreshAiConfig();
           void runWeekendAiWithAuth(verifiedAuth);
         }}
       />

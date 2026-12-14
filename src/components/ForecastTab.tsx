@@ -9,6 +9,7 @@ import {
   CloudFog,
   Copy,
   Droplets,
+  KeyRound,
   Moon,
   RefreshCw,
   Sparkles,
@@ -16,15 +17,19 @@ import {
 } from 'lucide-react';
 import type { DewLevel, NightForecastSummary, Spot, SpotWeatherBundle } from '../types/astro';
 import {
-  hasGeminiCredential,
+  getActiveModelForProvider,
+  getProviderLabel,
+  getSavedAiProvider,
+  hasAiCredential,
   loadCachedBriefing,
   PinRequiredError,
   requestShootingBriefing,
   saveCachedBriefing,
+  type AiProvider,
 } from '../lib/geminiClient';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { NightTimelineChart } from './NightTimelineChart';
-import { PinPromptModal } from './PinPromptModal';
+import { PinPromptModal, type AiAuthVerifiedResult } from './PinPromptModal';
 import {
   ColdBatteryIllustrationSvg,
   LensHeaterIllustrationSvg,
@@ -96,12 +101,23 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
   const [editingGear, setEditingGear] = useState(false);
   const [gearDraft, setGearDraft] = useState(gearProfile);
 
-  // Gemini on-demand briefing state (backed by localStorage cache per spotId + date)
+  // AI on-demand briefing state (backed by localStorage cache per spotId + date)
   const [briefingText, setBriefingText] = useState<string | null>(null);
   const [briefingSavedAt, setBriefingSavedAt] = useState<string | null>(null);
+  const [briefingProvider, setBriefingProvider] = useState<AiProvider | null>(null);
+  const [briefingModel, setBriefingModel] = useState<string | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [briefingError, setBriefingError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const [activeProvider, setActiveProvider] = useState<AiProvider>(() => getSavedAiProvider());
+  const [activeModel, setActiveModel] = useState<string>(() => getActiveModelForProvider());
+
+  const refreshAiConfig = () => {
+    const provider = getSavedAiProvider();
+    setActiveProvider(provider);
+    setActiveModel(getActiveModelForProvider(provider));
+  };
 
   useEffect(() => {
     setSelectedNightIdx(0);
@@ -140,11 +156,13 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
     setExpandedMobileRow(null);
   }, [spot.id, selectedNight?.nightId, starPeakIdx]);
 
-  // Restore cached Gemini briefing from localStorage for offline/weak-signal mountain use
+  // Restore cached AI briefing from localStorage for offline/weak-signal mountain use
   useEffect(() => {
     if (!selectedNight) {
       setBriefingText(null);
       setBriefingSavedAt(null);
+      setBriefingProvider(null);
+      setBriefingModel(null);
       setBriefingError(null);
       return;
     }
@@ -152,10 +170,14 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
     if (cached) {
       setBriefingText(cached.text);
       setBriefingSavedAt(cached.savedAt);
+      setBriefingProvider(cached.provider ?? 'gemini');
+      setBriefingModel(cached.model ?? null);
       setBriefingError(null);
     } else {
       setBriefingText(null);
       setBriefingSavedAt(null);
+      setBriefingProvider(null);
+      setBriefingModel(null);
       setBriefingError(null);
     }
   }, [spot.id, selectedNight?.nightId]);
@@ -163,25 +185,41 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
   const activeHour = selectedNight?.hours[selectedHourIdx] ?? selectedNight?.hours[0] ?? null;
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinModalIntent, setPinModalIntent] = useState<'execute' | 'settings'>('execute');
   const [pinModalMessage, setPinModalMessage] = useState<string | null>(null);
 
-  const runBriefingWithAuth = async (auth?: { apiKey?: string; pin?: string }) => {
+  const openAiSettingsModal = () => {
+    setPinModalIntent('settings');
+    setPinModalMessage(null);
+    setPinModalOpen(true);
+  };
+
+  const runBriefingWithAuth = async (auth?: AiAuthVerifiedResult) => {
     if (!selectedNight) return;
     setBriefingLoading(true);
     setBriefingError(null);
     try {
-      const text = await requestShootingBriefing({
+      const result = await requestShootingBriefing({
         spot,
         night: selectedNight,
         gearProfile,
+        providerOverride: auth?.provider,
         pinOverride: auth?.pin,
         apiKeyOverride: auth?.apiKey,
+        modelOverride: auth?.model,
       });
-      const saved = saveCachedBriefing(spot.id, selectedNight.nightId, text, gearProfile);
+      const saved = saveCachedBriefing(spot.id, selectedNight.nightId, result.text, gearProfile, {
+        provider: result.provider,
+        model: result.model,
+      });
       setBriefingText(saved.text);
       setBriefingSavedAt(saved.savedAt);
+      setBriefingProvider(saved.provider ?? result.provider);
+      setBriefingModel(saved.model ?? result.model);
+      refreshAiConfig();
     } catch (err) {
       if (err instanceof PinRequiredError) {
+        setPinModalIntent('execute');
         setPinModalMessage(err.message);
         setPinModalOpen(true);
       } else {
@@ -196,7 +234,8 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
 
   const handleGenerateBriefing = () => {
     if (!selectedNight) return;
-    if (!hasGeminiCredential()) {
+    if (!hasAiCredential()) {
+      setPinModalIntent('execute');
       setPinModalMessage(null);
       setPinModalOpen(true);
       return;
@@ -931,39 +970,54 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
             </div>
           </section>
 
-          {/* Gemini On-Demand Shooting & Observation Briefing (with Offline Cache & Collapsible Section Cards) */}
+          {/* AI On-Demand Shooting & Observation Briefing (with Offline Cache & Collapsible Section Cards) */}
           <section className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] rounded-md p-3.5 sm:p-4 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                   <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    Gemini 撮影＆観測ブリーフィング
+                    AI 撮影＆観測ブリーフィング
                   </h3>
+                  <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                    現在: {getProviderLabel(activeProvider)} · {activeModel}
+                  </span>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
                   選択中のスポット（{spot.name}）・選択夜（{selectedNight.eveningDateLabel}）の実気象JSON、光害メモ、使用機材から5セクション構成の実戦プランを生成・端末保存します。
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleGenerateBriefing}
-                disabled={briefingLoading}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {briefingLoading ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ブリーフィング解析中…
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                    {briefingText ? 'ブリーフィングを再生成' : '撮影＆観測ブリーフィング生成'}
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={openAiSettingsModal}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                  <span>AI設定</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGenerateBriefing}
+                  disabled={briefingLoading}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {briefingLoading ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      {getProviderLabel(activeProvider)} 解析中…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                      {briefingText
+                        ? `${getProviderLabel(activeProvider)} で再生成`
+                        : `${getProviderLabel(activeProvider)} でブリーフィング生成`}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Editable Camera Gear Profile */}
@@ -1041,10 +1095,16 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
             {briefingText ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-[11px] font-mono-num text-[var(--text-muted)] min-w-0">
-                    {spot.name} · {selectedNight.eveningDateLabel}夜 · ヒーター約{selectedNight.heaterEstimatedWh.toFixed(1)}Wh
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono-num text-[var(--text-muted)] min-w-0">
+                    <span className="px-2 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] text-[var(--accent-primary)] font-semibold">
+                      {getProviderLabel(briefingProvider ?? 'gemini')}
+                      {briefingModel ? ` · ${briefingModel}` : ''}
+                    </span>
+                    <span>
+                      {spot.name} · {selectedNight.eveningDateLabel}夜 · ヒーター約{selectedNight.heaterEstimatedWh.toFixed(1)}Wh
+                    </span>
                     {briefingSavedAt && (
-                      <span className="ml-2 text-[var(--accent-primary)]">
+                      <span className="text-[var(--accent-primary)]">
                         （{formatSavedTime(briefingSavedAt)}・オフライン保持済）
                       </span>
                     )}
@@ -1072,13 +1132,10 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
                 <div className="p-4 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] flex items-center gap-2.5">
                   <BatteryCharging className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                   <span>
-                    ボタンを押した時のみ Gemini API を呼び出し、成功した結果はスポット×日付ごとに自動キャッシュ（弱電波でも再表示可）されます。API キーは
+                    ボタンを押した時のみ選択中の AI API（Gemini / OpenRouter）を呼び出し、成功した結果はスポット×日付ごとに自動キャッシュ（弱電波でも再表示可）されます。プロバイダー・API キー・モデルは
                     <button
                       type="button"
-                      onClick={() => {
-                        setPinModalMessage(null);
-                        setPinModalOpen(true);
-                      }}
+                      onClick={openAiSettingsModal}
                       className="underline text-[var(--accent-primary)] mx-1 cursor-pointer"
                     >
                       こちらから設定・変更
@@ -1094,11 +1151,14 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
 
       <PinPromptModal
         open={pinModalOpen}
-        actionLabel="撮影＆観測ブリーフィング生成"
+        actionLabel="AI 撮影＆観測ブリーフィング生成"
+        modeIntent={pinModalIntent}
         initialMessage={pinModalMessage}
         onClose={() => setPinModalOpen(false)}
+        onSettingsSaved={refreshAiConfig}
         onVerified={(verifiedAuth) => {
           setPinModalOpen(false);
+          refreshAiConfig();
           void runBriefingWithAuth(verifiedAuth);
         }}
       />
