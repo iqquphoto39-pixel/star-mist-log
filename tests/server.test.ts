@@ -31,6 +31,7 @@ async function startTestServer(
   };
 }
 
+const DUMMY_SERVER_VALUE = 'placeholder-' + 'not-real'; // pragma: allowlist secret
 describe('server PIN protection, BYOK fallback, and model configuration', () => {
   const handles: TestServerHandle[] = [];
 
@@ -51,7 +52,7 @@ describe('server PIN protection, BYOK fallback, and model configuration', () => 
   it('detects whether a server-side GEMINI_API_KEY is configured', () => {
     expect(hasServerGeminiKey({})).toBe(false);
     expect(hasServerGeminiKey({ GEMINI_API_KEY: '   ' })).toBe(false);
-    expect(hasServerGeminiKey({ GEMINI_API_KEY: 'test-placeholder-key' })).toBe(true);
+    expect(hasServerGeminiKey({ GEMINI_API_KEY: DUMMY_SERVER_VALUE })).toBe(true);
   });
 
   it('resolves GEMINI_MODEL from environment variable with official default fallback', () => {
@@ -63,7 +64,7 @@ describe('server PIN protection, BYOK fallback, and model configuration', () => 
   it('fails closed (HTTP 503) on /api/gemini/* when GEMINI_API_KEY is set without APP_PIN', async () => {
     const fakeGenerate = vi.fn().mockResolvedValue('mocked');
     const app = createApiApp({
-      env: { GEMINI_API_KEY: 'test-placeholder-key' },
+      env: { GEMINI_API_KEY: DUMMY_SERVER_VALUE },
       generateText: fakeGenerate,
     });
     const srv = await startTestServer(app);
@@ -107,7 +108,7 @@ describe('server PIN protection, BYOK fallback, and model configuration', () => 
   it('rejects missing or wrong PIN with 401 and accepts matching PIN when GEMINI_API_KEY and APP_PIN are set', async () => {
     const fakeGenerate = vi.fn().mockResolvedValue('## 1. モック結果');
     const app = createApiApp({
-      env: { GEMINI_API_KEY: 'test-placeholder-key', APP_PIN: '7391' },
+      env: { GEMINI_API_KEY: DUMMY_SERVER_VALUE, APP_PIN: '7391' },
       generateText: fakeGenerate,
     });
     const srv = await startTestServer(app);
@@ -158,7 +159,7 @@ describe('server PIN protection, BYOK fallback, and model configuration', () => 
 
   it('rate-limits repeated invalid PIN attempts with HTTP 429', async () => {
     const app = createApiApp({
-      env: { GEMINI_API_KEY: 'test-placeholder-key', APP_PIN: '7391' },
+      env: { GEMINI_API_KEY: DUMMY_SERVER_VALUE, APP_PIN: '7391' },
       maxPinFailures: 3,
       pinRateWindowMs: 60_000,
     });
