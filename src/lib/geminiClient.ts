@@ -9,10 +9,10 @@ export type AiProvider = 'gemini' | 'openrouter';
 
 const BRIEFING_CACHE_KEY = 'hoshigiri_briefing_cache_v1';
 const APP_PIN_STORAGE_KEY = 'hoshigiri_app_pin_v1';
-const GEMINI_API_KEY_STORAGE_KEY = 'hoshigiri_gemini_api_key_v1';
+const GEMINI_API_KEY_STORAGE_KEY = 'hoshigiri_gemini_api_key_v1'; // pragma: allowlist secret
 const GEMINI_MODEL_STORAGE_KEY = 'hoshigiri_gemini_model_v1';
 const AI_PROVIDER_STORAGE_KEY = 'hoshigiri_ai_provider_v1';
-const OPENROUTER_API_KEY_STORAGE_KEY = 'hoshigiri_openrouter_api_key_v1';
+const OPENROUTER_API_KEY_STORAGE_KEY = 'hoshigiri_openrouter_api_key_v1'; // pragma: allowlist secret
 const OPENROUTER_MODEL_STORAGE_KEY = 'hoshigiri_openrouter_model_v1';
 const CLIENT_TIMEOUT_MS = 110_000;
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';

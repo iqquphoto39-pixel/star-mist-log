@@ -9,6 +9,7 @@ import {
   CloudFog,
   Copy,
   Droplets,
+  ExternalLink,
   KeyRound,
   Moon,
   RefreshCw,
@@ -268,7 +269,7 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--accent-primary)]">
                 {spot.category === 'local'
-                  ? '関東・山間部スポット'
+                  ? '星空・天の川スポット'
                   : '全国ベンチマーク'}
               </span>
               <span aria-hidden="true">·</span>
@@ -295,6 +296,19 @@ export const ForecastTab: React.FC<ForecastTabProps> = ({
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-4xl">
               {spot.memo}
             </p>
+            {spot.sourceUrl && /^https?:\/\//i.test(spot.sourceUrl) && (
+              <p className="text-xs">
+                <a
+                  href={spot.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                >
+                  <span>公式情報・出典</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              </p>
+            )}
             {spot.basinLat && spot.basinLon && (
               <p className="text-xs text-[var(--accent-amber)] font-mono-num">
                 雲海比較座標: {spot.basinLabel || '眼下盆地'} ({spot.basinLat.toFixed(4)}, {spot.basinLon.toFixed(4)}) の実湿度・露点差を自動統合中

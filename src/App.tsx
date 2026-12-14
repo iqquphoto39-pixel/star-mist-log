@@ -231,7 +231,7 @@ export default function App() {
         >
           <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
             <span className="text-[11px] font-semibold text-[var(--accent-primary)] whitespace-nowrap shrink-0 lg:w-44">
-              関東・山間部スポット
+              星空・天の川スポット
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {localSpots.map((s) => {

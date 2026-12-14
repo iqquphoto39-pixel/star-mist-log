@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Download,
   Edit3,
+  ExternalLink,
   KeyRound,
   Plus,
   RefreshCw,
@@ -233,8 +234,8 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
     try {
       const groupLabel =
         compareGroup === 'local'
-          ? '関東・山間部スポット'
-          : '全スポット（関東・山間部＋全国ベンチマーク）';
+          ? '星空・天の川スポット'
+          : '全スポット（星空・天の川＋全国ベンチマーク）';
       const result = await requestWeekendComparisonReport({
         groupLabel,
         rows: comparisonRows,
@@ -366,7 +367,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
       return;
     }
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      setFormError('正しい緯度・経度を入力してください（例: 35.7925, 139.0069）。');
+      setFormError('正しい緯度・経度を入力してください（例: 34.6720, 133.5454）。');
       return;
     }
 
@@ -383,6 +384,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
       basinLon = bLon;
     }
 
+    const existingSpot = form.id ? spots.find((s) => s.id === form.id) : undefined;
     const spotObj: Spot = {
       id: form.id || `spot-${Date.now()}`,
       name: form.name.trim(),
@@ -395,6 +397,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
       basinLon,
       basinLabel: form.basinLabel.trim(),
       memo: form.memo.trim() || '光害・ロケーションメモ未登録',
+      ...(existingSpot?.sourceUrl ? { sourceUrl: existingSpot.sourceUrl } : {}),
     };
 
     const nextSpots = form.id
@@ -461,7 +464,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
   const handleResetPresets = () => {
     onSaveSpots(PRESET_SPOTS);
     setConfirmReset(false);
-    setStatusMessage('初期プリセット9スポットにリセットしました。');
+    setStatusMessage(`初期プリセット（${PRESET_SPOTS.length}スポット）にリセットしました。`);
     setTimeout(() => setStatusMessage(null), 3000);
   };
 
@@ -496,7 +499,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                近場スポットのみ ({spots.filter((s) => s.category === 'local').length})
+                星空スポットのみ ({spots.filter((s) => s.category === 'local').length})
               </button>
               <button
                 type="button"
@@ -778,7 +781,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
             />
             {confirmReset ? (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-xs">
-                <span>初期9件に戻しますか？</span>
+                <span>初期{PRESET_SPOTS.length}件に戻しますか？</span>
                 <button
                   type="button"
                   onClick={handleResetPresets}
@@ -848,7 +851,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                       handleGeoSearch();
                     }
                   }}
-                  placeholder="例: 奥多摩町、美の山公園、野辺山"
+                  placeholder="例: 美星町、野辺山、高千穂"
                   className="flex-1 px-3 py-2 text-xs rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 />
                 <button
@@ -894,7 +897,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="例: 奥多摩・月夜見第一駐車場"
+                  placeholder="例: 美星天文台 周辺"
                   className="w-full px-3 py-2 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
@@ -905,7 +908,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   type="text"
                   value={form.region}
                   onChange={(e) => setForm({ ...form, region: e.target.value })}
-                  placeholder="例: 東京都奥多摩町"
+                  placeholder="例: 岡山県井原市美星町"
                   className="w-full px-3 py-2 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
@@ -917,7 +920,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   onChange={(e) => setForm({ ...form, category: e.target.value as SpotCategory })}
                   className="w-full px-3 py-2 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 >
-                  <option value="local">関東・山間部スポット</option>
+                  <option value="local">星空・天の川スポット</option>
                   <option value="benchmark">全国ベンチマーク</option>
                 </select>
               </div>
@@ -945,7 +948,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                     type="text"
                     value={pasteCoord}
                     onChange={(e) => handlePasteMainCoord(e.target.value)}
-                    placeholder="35.7925, 139.0069"
+                    placeholder="34.6720, 133.5454"
                     className="w-full px-2.5 py-1.5 font-mono-num rounded bg-[var(--bg-canvas)] border border-[var(--border-strong)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                   />
                 </div>
@@ -981,7 +984,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                     type="text"
                     value={pasteBasinCoord}
                     onChange={(e) => handlePasteBasinCoord(e.target.value)}
-                    placeholder="35.6190, 139.1130"
+                    placeholder="43.6333, 144.3333"
                     className="w-full px-2.5 py-1.5 font-mono-num rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
                   />
                 </div>
@@ -991,7 +994,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                     type="text"
                     value={form.basinLabel}
                     onChange={(e) => setForm({ ...form, basinLabel: e.target.value })}
-                    placeholder="例: 眼下（秩父盆地）"
+                    placeholder="例: 眼下（屈斜路湖面）"
                     className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
                   />
                 </div>
@@ -1069,7 +1072,7 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                           : 'text-[var(--accent-amber)] font-semibold'
                       }
                     >
-                      {s.category === 'local' ? '近場・実地検証' : '実績・全国ベンチマーク'}
+                      {s.category === 'local' ? '星空・天の川スポット' : '全国ベンチマーク'}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{s.region}</span>
@@ -1090,6 +1093,17 @@ export const SpotManagerTab: React.FC<SpotManagerTabProps> = ({
                   </div>
                   <div className="text-sm font-semibold text-[var(--text-primary)]">{s.name}</div>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{s.memo}</p>
+                  {s.sourceUrl && /^https?:\/\//i.test(s.sourceUrl) && (
+                    <a
+                      href={s.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-primary)] hover:underline"
+                    >
+                      <span>公式情報・出典</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">

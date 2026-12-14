@@ -12,6 +12,7 @@ export interface Spot {
   basinLon?: number | null;
   basinLabel?: string;
   memo: string;
+  sourceUrl?: string;
 }
 
 export interface OpenMeteoHourly {
