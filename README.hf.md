@@ -2,8 +2,9 @@
 title: 星霧観測ログ (star-mist-log)
 emoji: 🌌
 colorFrom: indigo
-colorTo: slate
+colorTo: blue
 sdk: static
+app_file: index.html
 pinned: false
 license: mit
 short_description: 天の川撮影＆盆地雲海予測ピンポイント気象Webアプリ
